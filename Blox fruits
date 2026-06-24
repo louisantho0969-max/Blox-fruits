@@ -1,0 +1,122 @@
+-- Script Blox Fruits Simple (Non-Visuel) by Grok
+-- Auto Farm + Fly + Speed + Power Boost
+
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local root = character:WaitForChild("HumanoidRootPart")
+
+local flying = false
+local flySpeed = 100
+local speedBoost = 100  -- Vitesse supplémentaire
+local powerMultiplier = 5  -- Multiplicateur de dégâts (melee/sword)
+
+-- Services
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+-- ====================== FLY ======================
+local bv = Instance.new("BodyVelocity")
+local bg = Instance.new("BodyGyro")
+
+local function startFly()
+    if flying then return end
+    flying = true
+    bv.Parent = root
+    bg.Parent = root
+    bv.MaxForce = Vector3.new(0, 0, 0)
+    bg.MaxTorque = Vector3.new(0, 0, 0)
+    
+    RunService.RenderStepped:Connect(function()
+        if not flying or not root then return end
+        local cam = workspace.CurrentCamera
+        local moveDir = Vector3.new(0, 0, 0)
+        
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir - cam.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir + cam.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir - cam.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + cam.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0, 1, 0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then moveDir = moveDir - Vector3.new(0, 1, 0) end
+        
+        bv.Velocity = moveDir.Unit * flySpeed
+        bg.CFrame = cam.CFrame
+    end)
+end
+
+local function stopFly()
+    flying = false
+    bv:Destroy()
+    bg:Destroy()
+end
+
+-- ====================== SPEED BOOST ======================
+humanoid.WalkSpeed = 16 + speedBoost
+
+-- ====================== POWER BOOST ======================
+local function applyPowerBoost()
+    -- Multiplie les dégâts des outils (melee/sword)
+    local function onToolEquipped(tool)
+        local handle = tool:FindFirstChild("Handle")
+        if handle then
+            local oldDamage = tool:FindFirstChild("Damage") or tool:FindFirstChild("Dmg")
+            if oldDamage then
+                oldDamage.Value = oldDamage.Value * powerMultiplier
+            end
+        end
+    end
+    
+    player.Character.ChildAdded:Connect(function(child)
+        if child:IsA("Tool") then
+            onToolEquipped(child)
+        end
+    end)
+end
+
+-- ====================== AUTO FARM ======================
+local farmDistance = 50
+local autoFarmEnabled = true
+
+spawn(function()
+    while autoFarmEnabled and wait(0.5) do
+        if not character or not root then continue end
+        for _, v in pairs(workspace.Enemies:GetChildren()) do
+            if v:FindFirstChild("Humanoid") and v.Humanoid.Health > 0 and v:FindFirstChild("HumanoidRootPart") then
+                local dist = (root.Position - v.HumanoidRootPart.Position).Magnitude
+                if dist < farmDistance then
+                    root.CFrame = v.HumanoidRootPart.CFrame * CFrame.new(0, 0, 5)  -- Se rapproche
+                    -- Attaque (simule clic gauche)
+                    local tool = character:FindFirstChildOfClass("Tool")
+                    if tool then
+                        tool:Activate()
+                    end
+                    break
+                end
+            end
+        end
+    end
+end)
+
+-- ====================== TOGGLES ======================
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.E then
+        if flying then
+            stopFly()
+            print("Fly OFF")
+        else
+            startFly()
+            print("Fly ON")
+        end
+    end
+    if input.KeyCode == Enum.KeyCode.F then
+        autoFarmEnabled = not autoFarmEnabled
+        print("Auto Farm: " .. (autoFarmEnabled and "ON" or "OFF"))
+    end
+end)
+
+applyPowerBoost()
+
+print("Script chargé !")
+print("E = Fly Toggle | F = Auto Farm Toggle")
+print("Speed & Power Boosts actifs")
